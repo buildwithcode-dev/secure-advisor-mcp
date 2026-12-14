@@ -52,6 +52,17 @@ describe("masking", () => {
     expect(maskEmail("avery.collins@example.com")).toBe("a***@example.com");
   });
 
+  it("never returns a value that fits inside the visible tail", () => {
+    expect(maskTail("123")).toBe("***");
+    expect(maskTail("1234")).toBe("****");
+    expect(maskTail("")).toBe("");
+  });
+
+  it("masks everything when no tail is visible", () => {
+    expect(maskTail("secret", 0)).toBe("******");
+    expect(maskTail("secret", -2)).toBe("******");
+  });
+
   it("masks PII for callers without pii:read and not for those with it", () => {
     const client = seedClients[0]!;
     const masked = maskClient(client, advisor);
