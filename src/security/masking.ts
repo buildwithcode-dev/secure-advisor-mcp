@@ -1,10 +1,17 @@
 import type { CallerContext } from "../auth/context.js";
 import type { Client } from "../data/types.js";
 
-/** Keep only the last `visible` characters, e.g. "***-**-3456". */
+const maskAlnum = (value: string) => value.replace(/[A-Za-z0-9]/g, "*");
+
+/**
+ * Keep only the last `visible` characters, e.g. "***-**-3456". Values that are
+ * not longer than the visible tail are masked completely, so a short value is
+ * never returned in full.
+ */
 export function maskTail(value: string, visible = 4): string {
-  const keep = value.slice(-visible);
-  return value.slice(0, -visible).replace(/[A-Za-z0-9]/g, "*") + keep;
+  const tail = Math.max(0, Math.floor(visible));
+  if (tail === 0 || value.length <= tail) return maskAlnum(value);
+  return maskAlnum(value.slice(0, -tail)) + value.slice(-tail);
 }
 
 export function maskEmail(email: string): string {
