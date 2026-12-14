@@ -33,12 +33,13 @@ flowchart LR
 
 ```
 src/
-├── index.ts            # stdio entry point; authenticates once at startup
+├── index.ts            # entry point: CLI subcommands or the stdio server
+├── cli.ts              # verify-audit and --help
 ├── server.ts           # MCP tools + the guarded() wrapper
-├── auth/               # hashed API keys -> tenant, role, scopes
+├── auth/               # hashed API keys -> tenant, role, scopes; key registry loader
 ├── data/               # types, synthetic seed data, tenant-scoped store
 ├── security/masking.ts # role-aware PII masking
-├── audit/logger.ts     # hash-chained, PII-free audit log
+├── audit/              # hash-chained, PII-free audit log and verification
 └── tools/portfolio.ts  # allocation maths
 test/                   # unit tests + full MCP client/server tests
 ```
@@ -64,14 +65,42 @@ All tools are read-only and advertise `readOnlyHint`.
 
 ## Getting started
 
-Requires Node.js 20 or later.
+Requires Node.js 22 or later.
 
 ```bash
 npm install
-npm test          # 17 tests
+npm test          # 41 tests
 npm run build
 MCP_API_KEY=demo-advisor-key npm start
 ```
+
+Without `MCP_KEYS_FILE` the server uses the built-in demo keys and warns on stderr.
+
+### Key registry
+
+For real deployments, list hashed keys in a JSON file and point `MCP_KEYS_FILE` at it.
+Only SHA-256 hashes are accepted. A plaintext key in the file is rejected at startup.
+
+```bash
+printf %s "$NEW_KEY" | sha256sum   # hash a key without writing it to disk
+```
+
+```json
+[
+  {
+    "keyHash": "<64-char lowercase sha256 hex>",
+    "principalId": "user_adv_07",
+    "tenantId": "tenant_acme",
+    "role": "advisor",
+    "advisorId": "adv_07",
+    "scopes": ["clients:read", "portfolio:read"]
+  }
+]
+```
+
+The registry is validated before the server starts. Every record needs a known role and
+at least one known scope. Unknown fields and duplicate hashes are rejected. Advisor keys
+must set `advisorId`: without one, an advisor would see every client in the tenant.
 
 ### Use it from Claude Desktop
 
@@ -116,7 +145,22 @@ Each line in `logs/audit.jsonl` looks like this:
 }
 ```
 
-Arguments are stored only as a hash, so the log never becomes a second copy of the PII. Run `verifyChain()` to find the first tampered event.
+Arguments are stored only as a hash, so the log never becomes a second copy of the PII.
+
+The chain continues across restarts: a new process picks up from the last event in the
+file. If the last line is corrupt, the server refuses to start rather than extend a
+broken log.
+
+Check a log from the command line:
+
+```bash
+npx secure-advisor-mcp verify-audit ./logs/audit.jsonl
+# OK: 128 audit events in ./logs/audit.jsonl, hash chain intact
+```
+
+The exit code is `0` when the chain is intact, `1` when an event was edited, inserted or
+deleted, and `2` for usage or read errors. That makes it usable in scheduled compliance
+checks. In code, call `verifyChain()` or `verifyAuditFile()`.
 
 ## Design decisions
 
@@ -124,12 +168,18 @@ Arguments are stored only as a hash, so the log never becomes a second copy of t
 - **One wrapper for every tool.** Scope checks, error mapping and auditing live in `guarded()`, so a new tool can't forget them.
 - **Safe error messages.** Only known errors (not found, forbidden) reach the model. Anything else becomes `internal error`.
 - **Hashed keys, constant-time compare.** Plaintext keys are never held in memory after startup.
+- **Fail closed on bad configuration.** An invalid key registry or a corrupt audit log stops startup instead of running in a weaker state.
+- **Mask completely when in doubt.** A value too short to keep a visible tail is masked in full.
 
 ## Roadmap
 
 - Streamable HTTP transport with OAuth 2.1 for multi-user deployments
 - PostgreSQL store with row-level security
 - Rate limiting per principal
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
