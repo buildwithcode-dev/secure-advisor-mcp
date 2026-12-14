@@ -1,6 +1,6 @@
 # secure-advisor-mcp
 
-![CI](https://github.com/OWNER/secure-advisor-mcp/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/buildwithcode-dev/secure-advisor-mcp/actions/workflows/ci.yml/badge.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
