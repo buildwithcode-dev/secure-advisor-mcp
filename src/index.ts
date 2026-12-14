@@ -4,13 +4,19 @@ import { AuditLogger, FileSink } from "./audit/logger.js";
 import { AuthError, resolveCaller } from "./auth/context.js";
 import { runCli } from "./cli.js";
 import { demoKeys } from "./auth/keys.js";
+import { KeyRegistryError, loadKeyRegistry } from "./auth/registry.js";
 import { seedClients } from "./data/seed.js";
 import { ClientStore } from "./data/store.js";
 import { createServer } from "./server.js";
 
 async function main(): Promise<void> {
   // Authenticate once at startup: a stdio server serves exactly one caller.
-  const caller = resolveCaller(process.env.MCP_API_KEY, demoKeys);
+  const keysFile = process.env.MCP_KEYS_FILE;
+  if (!keysFile) {
+    console.error("warning: MCP_KEYS_FILE is not set; using the built-in demo keys");
+  }
+  const keys = keysFile ? loadKeyRegistry(keysFile) : demoKeys;
+  const caller = resolveCaller(process.env.MCP_API_KEY, keys);
   const audit = new AuditLogger(new FileSink(process.env.AUDIT_LOG_PATH ?? "./logs/audit.jsonl"));
   const server = createServer({ store: new ClientStore(seedClients), audit, caller });
 
@@ -27,7 +33,9 @@ const exitCode = runCli(process.argv.slice(2), {
 
 if (exitCode === undefined) {
   main().catch((err: unknown) => {
-    console.error(err instanceof AuthError ? `auth failed: ${err.message}` : err);
+    if (err instanceof AuthError) console.error(`auth failed: ${err.message}`);
+    else if (err instanceof KeyRegistryError) console.error(err.message);
+    else console.error(err);
     process.exit(1);
   });
 } else {
