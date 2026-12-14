@@ -6,6 +6,7 @@ import { resolveCaller } from "../src/auth/context.js";
 import { demoKeys } from "../src/auth/keys.js";
 import { seedClients } from "../src/data/seed.js";
 import { ClientStore } from "../src/data/store.js";
+import { readFileSync } from "node:fs";
 import { createServer } from "../src/server.js";
 
 /** Spin up the real server and a real MCP client, connected in memory. */
@@ -30,6 +31,12 @@ async function connect(apiKey: string) {
 }
 
 describe("MCP server", () => {
+  it("reports the package name and version to clients", async () => {
+    const { client } = await connect("demo-advisor-key");
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(client.getServerVersion()).toMatchObject({ name: pkg.name, version: pkg.version });
+  });
+
   it("lists the four tools", async () => {
     const { client } = await connect("demo-advisor-key");
     const { tools } = await client.listTools();

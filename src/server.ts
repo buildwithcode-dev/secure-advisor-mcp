@@ -6,6 +6,7 @@ import type { AuditLogger } from "./audit/logger.js";
 import { NotFoundError, type ClientStore } from "./data/store.js";
 import { maskClient } from "./security/masking.js";
 import { summarizePortfolio } from "./tools/portfolio.js";
+import { SERVER_NAME, SERVER_VERSION } from "./version.js";
 
 export interface ServerDeps {
   store: ClientStore;
@@ -28,7 +29,7 @@ const failure = (message: string): CallToolResult => ({
 });
 
 export function createServer({ store, audit, caller }: ServerDeps): McpServer {
-  const server = new McpServer({ name: "secure-advisor-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
 
   /**
    * Every tool runs through this wrapper: scope check, handler, audit record.
